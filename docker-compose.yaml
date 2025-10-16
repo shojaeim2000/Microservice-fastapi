@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  db:
+    image: docker.arvancloud.ir/postgres:17
+    volumes:
+      - postgres_data:/var/lib/postgresql/data/
+    environment:
+      - POSTGRES_USER=postgress
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=user
+    ports:
+      - "5432:5432"
+
+  rabbitmq:
+    image: docker.arvancloud.ir/rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  user_service:
+    build: ./user_service
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./user_service:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - rabbitmq
+
+  celery_worker:
+    build: ./user_service
+    command: celery -A app.celery_worker worker --loglevel=info
+    volumes:
+      - ./user_service:/app
+    depends_on:
+      - db
+      - rabbitmq
+
+  celery_beat:
+    build: ./user_service
+    command: celery -A app.celery_worker beat --loglevel=info
+    volumes:
+      - ./user_service:/app
+    depends_on:
+      - db
+      - rabbitmq
+
+volumes:
+  postgres_data:
